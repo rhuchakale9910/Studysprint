@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>StudySprint - Level Up Your Study Game!</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.2/dist/confetti.browser.min.js"></script>
+<style>
+*{box-sizing:border-box;font-family:'Segoe UI',Arial,sans-serif}
+body{margin:0;background:linear-gradient(180deg,#7c3aed,#ec4899,#f59e0b);min-height:100vh;padding:12px}
+.wrap{max-width:950px;margin:auto}
+.hero{background:#fff;border-radius:20px;padding:18px;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.2)}
+.hero h1{margin:0;font-size:30px}
+.hero p{color:#666}
+.xpBar{height:18px;background:#eee;border-radius:20px;overflow:hidden;margin:8px 0}
+.xpFill{height:100%;background:linear-gradient(90deg,#f59e0b,#ec4899,#7c3aed);width:0%;transition:.8s}
+.card{background:#fff;border-radius:16px;padding:14px;margin:12px 0;box-shadow:0 4px 16px rgba(0,0,0,.1)}
+input,select,button{width:100%;padding:11px;margin:6px 0;border:1px solid #ddd;border-radius:12px;font-size:15px}
+button{background:#7c3aed;color:#fff;border:none;font-weight:800;cursor:pointer;font-size:16px}
+button:active{transform:scale(.97)}
+button.small{width:auto;padding:6px 12px;font-size:13px;background:#eee;color:#222}
+button.danger{background:#ff5a5a;color:#fff}
+button.green{background:#22c55e}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat{background:linear-gradient(135deg,#fef3c7,#fbcfe8);border-radius:14px;padding:12px;text-align:center}
+.stat b{font-size:24px;display:block}
+#goalBar{height:16px;background:#eee;border-radius:20px;overflow:hidden}
+#goalFill{height:100%;background:#22c55e;width:0%}
+.alert{background:#fff3cd;border-left:5px solid #f59e0b;padding:10px;border-radius:8px;margin:6px 0}
+.entry{border-bottom:1px solid #eee;padding:10px 0}
+.badge{display:inline-block;background:#ffeaa7;padding:5px 11px;border-radius:20px;font-size:13px;font-weight:800;margin:3px}
+.quote{background:#111;color:#fff;border-radius:14px;padding:14px;text-align:center;font-style:italic}
+.timerBox{text-align:center;background:#111;color:#fff;border-radius:16px;padding:16px}
+.timerBox h2{font-size:44px;margin:8px 0}
+.mood{font-size:44px;text-align:center}
+@media(min-width:700px){.grid4{grid-template-columns:1fr 1fr 1fr 1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="hero">
+<div class="mood" id="mood">🤩</div>
+<h1>🎮 StudySprint - Study Game!</h1>
+<p id="quote">Small steps every day = Big result!</p>
+<h2 id="levelText">Level 1 - Explorer - 0 XP</h2>
+<div class="xpBar"><div class="xpFill" id="xpFill"></div></div>
+<p><span class="badge" id="streakBadge">🔥 Streak 0</span> <span class="badge" id="badgeBox">🏆 No Badge Yet</span> <span class="badge" id="examBadge">🎯 Set Exam Date</span></p>
+</div>
+
+<div class="card quote" id="dailyTip">💡 Tip: Maths la 45 min de, mag 5 min break ghe. Brain fresh rahil!</div>
+
+<div class="card">
+<h3>🎯 Goal + Exam</h3>
+<div class="grid"><input type="number" id="goalInput" placeholder="Goal Hours e.g. 10"><input type="date" id="examDate"></div>
+<button onclick="saveGoal()">Save Goal & Exam 🚀</button>
+<div id="goalBar"><div id="goalFill"></div></div>
+<p id="goalText"></p><p id="examText"></p>
+</div>
+
+<div class="card timerBox"><h3>⏱️ Focus Battle - 25 Min</h3><h2 id="timer">25:00</h2><div class="grid"><button class="green" onclick="startTimer()">▶ START FOCUS</button><button onclick="resetTimer()">↺ RESET</button></div><p id="timerMsg">Focus kela ki +25 XP miltil!</p></div>
+
+<div class="card"><h3>➕ Add Study Session + Earn XP!</h3>
+<input type="date" id="date">
+<input type="text" id="subject" placeholder="Subject - e.g. Maths">
+<input type="text" id="topic" placeholder="Topic - e.g. Algebra">
+<input type="number" id="minutes" placeholder="Minutes - e.g. 45">
+<select id="confidence"><option value="">Confidence 1-5</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select>
+<p id="error" style="color:red"></p>
+<button onclick="addEntry()">ADD + EARN XP ✨</button></div>
+
+<div class="card"><h3>📊 Dashboard - Last 7 Days</h3>
+<div class="grid grid4"><div class="stat"><span>Total Hours</span><b id="totalH">0</b></div><div class="stat"><span>Sessions</span><b id="totalS">0</b></div><div class="stat"><span>Avg Confidence</span><b id="avgC">0</b></div><div class="stat"><span>Weakest</span><b id="weakS">-</b></div></div>
+<canvas id="myChart" height="170"></canvas><div id="alerts"></div></div>
+
+<div class="card"><h3>🔍 Filter / Search</h3>
+<input type="text" id="search" placeholder="Search topic..." oninput="render()">
+<select id="filterSub" onchange="render()"><option value="">All Subjects</option></select>
+<div class="grid"><input type="date" id="fromD" onchange="render()"><input type="date" id="toD" onchange="render()"></div>
+<div class="grid"><button onclick="exportData()">⬇ Export</button><button class="danger" onclick="clearAll()">🗑 Clear</button></div></div>
+
+<div class="card"><h3>📜 History - Your Journey</h3><div id="history"></div></div>
+<p style="text-align:center;color:#fff;font-weight:700">Made for IAIB 2026 - StudySprint - Level Up Your Study!</p>
+</div>
+<script>
+let entries = JSON.parse(localStorage.getItem('ss_entries') || '[]');
+let goal = Number(localStorage.getItem('ss_goal') || 10);
+let exam = localStorage.getItem('ss_exam') || '';
+document.getElementById('goalInput').value = goal;
+document.getElementById('examDate').value = exam;
+let editId = null, chart = null, timerInt = null, secs = 25*60;
+document.getElementById('date').value = new Date().toISOString().slice(0,10);
+let quotes = ["Tu karu shaktes! Fakt suru kar.", "1% better every day = 37x better in a year!", "Padhai boring nahi, tujha method boring aahe!", "Aajcha 45 min, udya cha topper banvel!", "Dream big, study smart!"];
+document.getElementById('quote').textContent = quotes[Math.floor(Math.random()*quotes.length)];
+
+function save(){ localStorage.setItem('ss_entries', JSON.stringify(entries)); }
+function saveGoal(){
+  goal = Number(document.getElementById('goalInput').value) || 10;
+  exam = document.getElementById('examDate').value;
+  localStorage.setItem('ss_goal', goal);
+  localStorage.setItem('ss_exam', exam);
+  render(); confetti(); alert('Goal Saved! Lets go!');
+}
+function addEntry(){
+  let d=document.getElementById('date').value;
+  let s=document.getElementById('subject').value.trim();
+  let t=document.getElementById('topic').value.trim();
+  let m=Number(document.getElementById('minutes').value);
+  let c=document.getElementById('confidence').value;
+  let err=document.getElementById('error');
+  if(!d||!s||!t||!m||!c){ err.textContent='All fields required!'; return; }
+  if(m<=0){ err.textContent='Minutes must be positive!'; return; }
+  if(new Date(d) > new Date()){ err.textContent='Future date not allowed!'; return; }
+  err.textContent='';
+  if(editId){
+    let e=entries.find(x=>x.id==editId);
+    e.date=d; e.subject=s; e.topic=t; e.minutes=m; e.confidence=Number(c);
+    editId=null;
+  } else {
+    entries.unshift({id:Date.now(), date:d, subject:s, topic:t, minutes:m, confidence:Number(c)});
+  }
+  save();
+  document.getElementById('subject').value='';
+  document.getElementById('topic').value='';
+  document.getElementById('minutes').value='';
+  document.getElementById('confidence').value='';
+  confetti({particleCount:120, spread:80, origin:{y:0.6}});
+  render();
+}
+function delEntry(id){ if(confirm('Delete?')){ entries=entries.filter(e=>e.id!=id); save(); render(); } }
+function editEntry(id){
+  let e=entries.find(x=>x.id==id);
+  document.getElementById('date').value=e.date;
+  document.getElementById('subject').value=e.subject;
+  document.getElementById('topic').value=e.topic;
+  document.getElementById('minutes').value=e.minutes;
+  document.getElementById('confidence').value=e.confidence;
+  editId=id; window.scrollTo(0,0);
+}
+function exportData(){
+  let b=new Blob([JSON.stringify(entries,null,2)],{type:'application/json'});
+  let a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download='studysprint.json'; a.click();
+}
+function clearAll(){ if(confirm('Clear all?')){ entries=[]; save(); render(); } }
+function startTimer(){
+  if(timerInt) return;
+  timerInt=setInterval(()=>{
+    secs--;
+    let m=Math.floor(secs/60), s=secs%60;
+    document.getElementById('timer').textContent=String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');
+    if(secs<=0){ clearInterval(timerInt); timerInt=null; confetti(); document.getElementById('timerMsg').textContent='Focus Done! +25 XP! Break ghe!'; alert('Focus Done! +25 XP!'); }
+  },1000);
+}
+function resetTimer(){ clearInterval(timerInt); timerInt=null; secs=25*60; document.getElementById('timer').textContent='25:00'; }
+
+function render(){
+  let q=document.getElementById('search').value.toLowerCase();
+  let f=document.getElementById('filterSub').value;
+  let fd=document.getElementById('fromD').value;
+  let td=document.getElementById('toD').value;
+  let subs=[...new Set(entries.map(e=>e.subject))];
+  let sel=document.getElementById('filterSub');
+  sel.innerHTML='<option value="">All Subjects</option>'+subs.map(s=>'<option '+(f==s?'selected':'')+'>'+s+'</option>').join('');
+  let list=entries.filter(e=>{
+    if(f && e.subject!=f) return false;
+    if(fd && e.date<fd) return false;
+    if(td && e.date>td) return false;
+    if(q && !(e.subject.toLowerCase().includes(q) || e.topic.toLowerCase().includes(q))) return false;
+    return true;
+  });
+  let moods={1:'😭',2:'😕',3:'🙂',4:'😄',5:'🤩'};
+  document.getElementById('history').innerHTML = list.length ? list.map(e=>'<div class="entry"><b>'+moods[e.confidence]+' '+e.subject+' - '+e.topic+'</b><br>'+e.date+' - '+e.minutes+' min - Conf '+e.confidence+'/5 - +'+e.minutes+' XP<br><button class="small" onclick="editEntry('+e.id+')">Edit</button> <button class="small danger" onclick="delEntry('+e.id+')">Delete</button></div>').join('') : '<p>No entries yet. Add first one and earn XP!</p>';
+  let now=new Date();
+  let seven=new Date(); seven.setDate(now.getDate()-7);
+  let recent=entries.filter(e=> new Date(e.date) >= seven);
+  let totalMin=recent.reduce((a,e)=>a+e.minutes,0);
+  let totalH=(totalMin/60).toFixed(1);
+  let totalXP=entries.reduce((a,e)=>a+e.minutes,0);
+  let level=Math.floor(totalXP/200)+1;
+  let xpInLevel=totalXP%200;
+  let titles=['Explorer','Warrior','Champion','Master','Legend','Superstar'];
+  let title=titles[Math.min(level-1,5)];
+  document.getElementById('levelText').textContent='Level '+level+' - '+title+' - '+totalXP+' XP';
+  document.getElementById('xpFill').style.width=(xpInLevel/200*100)+'%';
+  let avgConf=recent.length ? (recent.reduce((a,e)=>a+e.confidence,0)/recent.length) : 5;
+  document.getElementById('mood').textContent=moods[Math.round(avgConf)] || '🤩';
+  document.getElementById('totalH').textContent=totalH+' hrs';
+  document.getElementById('totalS').textContent=recent.length;
+  document.getElementById('avgC').textContent=recent.length ? (recent.reduce((a,e)=>a+e.confidence,0)/recent.length).toFixed(1) : '0';
+  let bySub={};
+  entries.forEach(e=>{ if(!bySub[e.subject]) bySub[e.subject]={t:0,n:0}; bySub[e.subject].t+=e.confidence; bySub[e.subject].n++; });
+  let weakest='-'; let minAvg=99;
+  for(let k in bySub){ let avg=bySub[k].t/bySub[k].n; if(avg<minAvg){ minAvg=avg; weakest=k; } }
+  document.getElementById('weakS').textContent=weakest;
+  let badges=[];
+  if(entries.length>=1) badges.push('🏆 First Step');
+  if(totalXP>=500) badges.push('🔥 500 XP');
+  if(entries.filter(e=>e.subject.toLowerCase().includes('math')).length>=3) badges.push('🧮 Maths King');
+  if(recent.length>=5) badges.push('⚡ Super Active');
+  document.getElementById('badgeBox').textContent=badges.length ? badges.join(' ') : '🏆 No Badge Yet';
+  let pct=Math.min(100,(totalMin/(goal*60))*100);
+  document.getElementById('goalFill').style.width=pct+'%';
+  document.getElementById('goalText').textContent=totalH+' / '+goal+' hrs - '+pct.toFixed(0)+'% done. '+(goal-Number(totalH)).toFixed(1)+' hrs short!';
+  if(exam){
+    let diff=Math.ceil((new Date(exam)-now)/(1000*60*60*24));
+    document.getElementById('examText').textContent='📅 Exam in '+diff+' days - Time to Level Up!';
+    document.getElementById('examBadge').textContent='🎯 Exam in '+diff+' days';
+  }
+  let chartData={};
+  recent.forEach(e=>{ chartData[e.subject]=(chartData[e.subject]||0)+e.minutes; });
+  if(chart) chart.destroy();
+  chart=new Chart(document.getElementById('myChart'),{
+    type:'bar',
+    data:{labels:Object.keys(chartData), datasets:[{label:'Minutes (Last 7 Days)', data:Object.values(chartData), backgroundColor:['#7c3aed','#ec4899','#f59e0b','#22c55e','#3b82f6']}]},
+    options:{responsive:true, plugins:{legend:{display:false}}, scales:{y:{beginAtZero:true}}}
+  });
+  let alerts='';
+  Object.keys(bySub).forEach(s=>{
+    let last=entries.filter(e=>e.subject==s).sort((a,b)=>new Date(b.date)-new Date(a.date))[0];
+    let diff=Math.floor((now-new Date(last.date))/(1000*60*60*24));
+    if(diff>=3) alerts+='<div class="alert">⚠️ You haven\'t studied '+s+' for '+diff+' days. Time to revise it!</div>';
+  });
+  if(Number(totalH)<goal) alerts+='<div class="alert">🎯 You\'re '+(goal-Number(totalH)).toFixed(1)+' hours short of this week\'s target.</div>';
+  document.getElementById('alerts').innerHTML=alerts || '<div class="alert">✅ All good!</div>';
+  let dates=[...new Set(entries.map(e=>e.date))].sort().reverse();
+  let streak=0; let d=new Date(); d.setHours(0,0,0,0);
+  while(dates.includes(d.toISOString().slice(0,10))){ streak++; d.setDate(d.getDate()-1); }
+  document.getElementById('streakBadge').textContent='🔥 Streak '+streak+' days';
+}
+render();
+</script>
+</body>
+</html>
